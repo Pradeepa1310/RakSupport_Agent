@@ -69,15 +69,27 @@ class SupportAgent:
     @property
     def client(self) -> Any:
         if self._client is None:
-            from openai import OpenAI  # imported lazily so offline commands don't need it
+            if self.settings.openai_api_key:
+                from openai import OpenAI  # imported lazily so offline commands don't need it
 
-            self._client = OpenAI(api_key=self.settings.require_openai_key(), max_retries=2, timeout=90)
+                self._client = OpenAI(api_key=self.settings.openai_api_key, max_retries=2, timeout=90)
+            elif self.settings.gemini_api_key:
+                from .providers import GeminiResponsesAdapter
+
+                self._client = GeminiResponsesAdapter(
+                    api_key=self.settings.gemini_api_key,
+                    model=self.settings.gemini_model,
+                )
+            else:
+                self.settings.require_model_api_key()
         return self._client
 
     # ------------------------------------------------------------------ helpers
     def _create_response(self, input_items: list[dict[str, Any]]) -> Any:
+        from .providers import GeminiResponsesAdapter
+        use_gemini = isinstance(self.client, GeminiResponsesAdapter)
         kwargs: dict[str, Any] = {
-            "model": self.settings.openai_model,
+            "model": self.settings.gemini_model if use_gemini else self.settings.openai_model,
             "instructions": self.instructions,
             "input": input_items,
             "tools": self.services.registry.openai_tools(),
@@ -85,7 +97,7 @@ class SupportAgent:
             "parallel_tool_calls": True,
             "store": False,  # don't keep conversation state on OpenAI's servers
         }
-        if self.settings.openai_reasoning_effort:
+        if not use_gemini and self.settings.openai_reasoning_effort:
             kwargs["reasoning"] = {"effort": self.settings.openai_reasoning_effort}
             # With store=False, reasoning items must be passed back in encrypted form.
             kwargs["include"] = ["reasoning.encrypted_content"]
@@ -121,7 +133,7 @@ class SupportAgent:
             trace_id,
             "run_started",
             ticket_id=ticket["id"],
-            model=settings.openai_model,
+            model=settings.active_model,
             backend=services.shopify.name,
             event_type=event_type,
             fault_injection=ctx.fault_injection,
@@ -306,7 +318,7 @@ class SupportAgent:
             trace_id=ctx.trace_id,
             ticket_id=ticket["id"],
             status=status,
-            model=self.settings.openai_model,
+            model=self.settings.active_model,
             intent=resolution.intent,
             secondary_intents=resolution.secondary_intents,
             internal_summary=resolution.internal_summary,

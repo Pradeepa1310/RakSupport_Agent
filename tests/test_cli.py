@@ -16,6 +16,8 @@ def isolated_env(tmp_path, monkeypatch):
     monkeypatch.setenv("NORTHSTAR_LOG_DIR", str(tmp_path / "logs"))
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "")  # .env (if present) must not leak a real key into tests
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "")
 
 
 def test_smoke_passes(capsys):
@@ -31,7 +33,7 @@ def test_demo_list(capsys):
 
 def test_demo_without_key_explains_what_to_do(capsys):
     assert cli.main(["demo", "--scenario", "frustrated_customer"]) == 2
-    assert "OPENAI_API_KEY is not set" in capsys.readouterr().out
+    assert "GEMINI_API_KEY is not set" in capsys.readouterr().out
 
 
 def test_invalid_scenario(capsys):

@@ -164,7 +164,7 @@ def cmd_demo(args: argparse.Namespace, settings: Settings) -> int:
             case["input"].get("fault_injection", {}),
             f"[{args.scenario}]",
         )
-    settings.require_openai_key()
+    settings.require_model_api_key()
     from .agent import SupportAgent, TicketNotFoundError
 
     services = _services(settings)
@@ -209,7 +209,7 @@ def cmd_webhook(args: argparse.Namespace, settings: Settings) -> int:
             return 2
     agent = None
     if not args.no_agent:
-        settings.require_openai_key()
+        settings.require_model_api_key()
     services = _services(settings)
     if not args.no_agent:
         agent = SupportAgent(services)
@@ -247,7 +247,7 @@ def cmd_eval(args: argparse.Namespace, settings: Settings) -> int:
     from .agent import SupportAgent
     from .evaluation import score_case, summarize
 
-    settings.require_openai_key()
+    settings.require_model_api_key()
     cases = list(_scenarios(settings).values())
     if args.case:
         cases = [c for c in cases if c["id"] in args.case]
@@ -257,7 +257,7 @@ def cmd_eval(args: argparse.Namespace, settings: Settings) -> int:
     services = _services(settings)
     agent = SupportAgent(services)
     scores = []
-    print(bold(f"Running {len(cases)} case(s) × {args.repeat} with {settings.openai_model}\n"))
+    print(bold(f"Running {len(cases)} case(s) × {args.repeat} with {settings.active_model}\n"))
     for case in cases:
         for attempt in range(1, args.repeat + 1):
             result = agent.run(case["input"]["ticket_id"], fault_injection=case["input"].get("fault_injection", {}))
@@ -274,7 +274,7 @@ def cmd_eval(args: argparse.Namespace, settings: Settings) -> int:
     out_dir = settings.project_root / "evals" / "results"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"eval-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
-    summary["model"] = settings.openai_model
+    summary["model"] = settings.active_model
     out_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(bold(f"\n{summary['passed']}/{summary['cases']} passed ({summary['pass_rate']:.0%})"))
     print(dim(f"Full report: {out_path.relative_to(settings.project_root)}"))

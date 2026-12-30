@@ -81,6 +81,8 @@ class Settings:
     project_root: Path
     openai_api_key: str | None = field(default=None, repr=False)
     openai_model: str = DEFAULT_MODEL
+    gemini_api_key: str | None = field(default=None, repr=False)
+    gemini_model: str = "gemini-3.5-flash-lite"
     openai_reasoning_effort: str | None = "low"
     max_iterations: int = 10
     max_tool_calls: int = 20
@@ -127,6 +129,8 @@ class Settings:
             project_root=root,
             openai_api_key=env.get("OPENAI_API_KEY") or None,
             openai_model=env.get("OPENAI_MODEL", "").strip() or DEFAULT_MODEL,
+            gemini_api_key=(env.get("GEMINI_API_KEY") or "").strip() or None,
+            gemini_model=(env.get("GEMINI_MODEL") or "").strip() or "gemini-3.5-flash-lite",
             openai_reasoning_effort=None if effort in {"", "none", "off"} else effort,
             max_iterations=_int_env("AGENT_MAX_ITERATIONS", 10),
             max_tool_calls=_int_env("AGENT_MAX_TOOL_CALLS", 20),
@@ -149,6 +153,24 @@ class Settings:
                 "or run the offline checks with `python run.py smoke`."
             )
         return self.openai_api_key
+
+
+    @property
+    def active_model(self) -> str:
+        if self.openai_api_key:
+            return self.openai_model
+        if self.gemini_api_key:
+            return self.gemini_model
+        return self.openai_model
+
+    def require_model_api_key(self) -> str:
+        key = self.openai_api_key or self.gemini_api_key
+        if not key:
+            raise MissingCredentialsError(
+                "OPENAI_API_KEY or GEMINI_API_KEY is not set. Copy .env.example to .env and add your key, "
+                "or run the offline checks with `python run.py smoke`."
+            )
+        return key
 
 
 class MissingCredentialsError(RuntimeError):
